@@ -40,4 +40,16 @@ return [
         'secret_key' => env('PAYSTACK_SECRET_KEY'),
     ],
 
+    'turnstile' => [
+        'site_key' => env('TURNSTILE_SITE_KEY') ?: '1x00000000000000000000AA',
+        'secret_key' => env('TURNSTILE_SECRET_KEY') ?: '1x0000000000000000000000000000000AA',
+        'test_mode' => blank(env('TURNSTILE_SITE_KEY')),
+    ],
+
+    'remita' => [
+        'api_base' => env('REMITA_API_BASE', 'https://login.remita.net/remita/onepage/cloud/'),
+        'biller_code' => env('REMITA_BILLER_CODE', 'FCTA'),
+        'cache_minutes' => (int) env('REMITA_CACHE_MINUTES', 30),
+    ],
+
 ];

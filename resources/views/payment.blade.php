@@ -13,9 +13,27 @@
 <link rel="stylesheet" href="{{ asset('assets/remita/css/remita-fonts.css') }}">
 <link rel="stylesheet" href="{{ asset('assets/remita/css/remita-site-chrome.css') }}">
 <script src="https://js.paystack.co/v1/inline.js"></script>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
 <style>
     .wrapper { background-color: #ffffff !important; }
     .rm-biller-sub { margin: 2px 0 0; padding: 0; color: #9e9b9b; font-size: 12.5px; font-weight: 600; letter-spacing: .3px; line-height: 1.6; }
+    .rm-autocomplete { position: relative; width: 100%; }
+    .rm-autocomplete-container { left: 0; top: 100%; position: absolute; width: 100%; z-index: 60; display: none; }
+    .rm-autocomplete-container.open { display: block; }
+    .rm-autocomplete-container ul {
+        background: #ffffff; border-top: 1px dotted #cccccc; margin: 0; padding: 0; list-style: none; position: relative; top: -1px;
+    }
+    .rm-autocomplete-container ul li {
+        background: #ffffff; border: 1px solid #cccccc; border-width: 0 1px; display: block; font-size: 14px;
+        font-weight: 400; padding: 4px 12px; line-height: 1.7; color: #333333;
+    }
+    .rm-autocomplete-container ul li:last-child { border-radius: 0 0 2px 2px; border-width: 0 1px 1px; }
+    .rm-autocomplete-container ul li.selected { background: #ebebeb; cursor: pointer; }
+    .rm-autocomplete-container ul li div { display: block; font-weight: 400; word-break: break-all; }
+    .rm-autocomplete-container ul li b { font-weight: 700; }
+    .rm-turnstile { min-height: 65px; }
+    .rm-turnstile-test { height: 51px !important; min-height: 51px !important; overflow: hidden !important; }
+    .rm-captcha-error { display: block; color: #ff0b0b; font-size: 12px; margin-top: 4px; line-height: 1.5; }
     textarea.form-control { resize: vertical; min-height: 66px; }
     .rm-pay-row { display: flex; flex-wrap: wrap; width: 100%; margin-left: 0; margin-right: 0; clear: both; }
     .rm-pay-row > .form-group { float: none; box-sizing: border-box; }
@@ -120,6 +138,7 @@
         cursor: pointer; min-height: 42px; font-family: inherit;
     }
     .btn-confirm:hover { background: #d9541f; }
+    .btn-confirm i { margin-right: 6px; }
     .btn-refresh {
         flex: 0 0 auto; border: 1px solid #d0d0d0; background: #fff; color: #555; border-radius: 20px;
         padding: 12px 18px; font-size: 12px; font-weight: 600; cursor: pointer; min-height: 42px; font-family: inherit;
@@ -135,29 +154,15 @@
     .rm-card-note i { color: #f27906; font-size: 18px; margin-top: 2px; }
     .rm-card-note b { color: #212121; }
 
-    .rm-summary { margin: 30px 0 0 70px; width: 306px; max-width: 100%; }
-    .rm-summary .form-group { margin-bottom: 0; background: #f2f2f2; padding: 0; position: relative; }
-    .rm-summary .form-group:after { content: ""; display: table; clear: both; }
-    .rm-summary .col-md-12, .rm-summary .col-md-11 { float: none !important; width: auto !important; }
-    .rm-summary #totalAmoutToPay { margin: 10px; padding: 8px; background: #fff; }
-    .rm-summary #instructionTitle h5 { font-size: 14px; font-weight: 700; line-height: 1.5; margin: 0; }
-
     .rm-processing { text-align: center; font-size: 12px; color: #777; margin-top: 8px; }
     .rm-processing img { width: 16px; height: 16px; vertical-align: middle; margin-left: 4px; }
     .is-processing { opacity: .65; pointer-events: none; }
-
-    .rm-history { margin: 30px 0 10px; padding-top: 24px; border-top: 1px solid #eee; }
-    .rm-history h3 { font-size: 18px; font-weight: 700; color: #212121; margin: 0 0 12px; padding: 0; }
-    .rm-h-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
-    .rm-h-item {
-        background: #fff; border: 1px solid #e6e6e6; border-left: 3px solid #006d67;
-        border-radius: 2px; padding: 12px 14px; font-size: 13px; line-height: 1.8; color: #444;
+    .rm-spinner {
+        width: 15px; height: 15px; display: inline-block; margin-right: 8px; vertical-align: middle;
+        border: 2px solid rgba(255,255,255,.45); border-top-color: #fff; border-radius: 50%;
+        animation: rmSpin .7s linear infinite;
     }
-    .rm-h-item b { font-family: Consolas, monospace; color: #212121; }
-    .rm-h-status {
-        font-size: 10.5px; font-weight: 700; padding: 3px 8px; border-radius: 20px;
-        background: #e7f5f1; color: #006d67; letter-spacing: .5px; white-space: nowrap;
-    }
+    @keyframes rmSpin { to { transform: rotate(360deg); } }
 
     #toast {
         position: fixed; top: 18px; right: 18px; z-index: 3000; display: flex; flex-direction: column;
@@ -208,7 +213,6 @@
     .rm-btn-close:hover { background: #e6e6e6; }
 
     @media (max-width: 991px) {
-        .rm-summary { margin: 20px auto 0 !important; width: 306px; }
         #billerName { float: none !important; width: 100% !important; padding-right: 0 !important; text-align: left !important; }
         #billerName h3 { padding-top: 0 !important; font-size: 22px; }
     }
@@ -217,7 +221,6 @@
         .rm-method { flex-basis: 100%; }
         .va-acct .num { font-size: 24px; letter-spacing: 2px; }
         .va-row b { max-width: 78%; }
-        .rm-summary { max-width: 100%; width: auto; }
         #toast { top: auto; bottom: 14px; left: 12px; right: 12px; max-width: none; }
         .rm-modal { padding: 22px 18px; }
         .rm-btn-row { flex-direction: column; }
@@ -254,7 +257,7 @@
 <section class="no-padding">
     <div class="container">
         <div class="row" id="main-content">
-            <div class="col-md-8">
+            <div class="col-md-8 col-md-offset-2">
                 <div id="tabs" class="tabs linetriangle triangle-simple" style="border: 1px solid #e0e0e0; border-radius: 28px; padding: 32px 32px 0px 32px;">
                     <ul class="tabs-navigation" id="tabContainer"></ul>
                     <div class="tabs-content" style="border-color: #e0e0e0 !important; padding-left: 0px !important; padding-right: 0px !important; padding-bottom: 0px !important;">
@@ -276,23 +279,22 @@
                             <div class="clearfix"></div>
 
                             <form id="mainForm" action="#" method="post" onsubmit="return false;">
+                                <div id="detailsStep">
                                 <div class="form-group col-md-12" id="hideWhoDoYouWantToPay">
                                     <label for="whoDoYouWantToPay">Who do you want to pay <span class="red-text"> * </span></label>
-                                    <input type="text" class="form-control" name="whoDoYouWantToPay" id="whoDoYouWantToPay" value="Department of Land Administration (FCTA)" readonly style="background-color: #fff;">
+                                    <div class="rm-autocomplete">
+                                        <input type="text" class="form-control" name="whoDoYouWantToPay" id="whoDoYouWantToPay" value="" placeholder="Who do you want to pay" required autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="billerList" oninput="onBillerInput()" onkeydown="onBillerKeyDown(event)" onfocus="onBillerFocus()" onblur="onBillerBlur()">
+                                        <div id="billerDropdown" class="rm-autocomplete-container">
+                                            <ul id="billerList" role="listbox"></ul>
+                                        </div>
+                                    </div>
+                                    <input type="hidden" name="whoDoYouWantToPayId" id="whoDoYouWantToPayId" value="">
                                 </div>
 
                                 <div class="form-group col-md-12" id="hidenameOfServiceOrPurpose">
                                     <label for="purpose">Name of service/purpose <span class="red-text"> * </span></label>
-                                    <select class="form-control" name="nameOfServiceOrPurpose" id="purpose" data-errlabel="Name of service/purpose" required onchange="updateSummary()">
-                                        <option>Payment For Fresh Application</option>
-                                        <option>Certificate of Occupancy (C of O)</option>
-                                        <option>Land Title Registration</option>
-                                        <option>Ground Rent</option>
-                                        <option>Survey / Beacon Fee</option>
-                                        <option>Deed of Assignment Registration</option>
-                                        <option>Land Search / Verification Fee</option>
-                                        <option>Change of Ownership / Consent Fee</option>
-                                        <option>Other Land Administration Levy</option>
+                                    <select class="form-control" name="nameOfServiceOrPurpose" id="purpose" data-errlabel="Name of service/purpose" required disabled>
+                                        <option value="">Select who you want to pay first</option>
                                     </select>
                                 </div>
 
@@ -335,76 +337,9 @@
                                     <input type="email" id="email" data-errlabel="Payer Email" name="payersEmail" class="form-control email" placeholder="Payer Email" required autocomplete="off">
                                 </div>
 
-                                <div class="form-group col-md-12">
-                                    <label for="notes">Additional Notes <span style="font-weight: 400; color: #9e9b9b;">(optional)</span></label>
-                                    <textarea id="notes" name="notes" class="form-control" rows="2" placeholder="File No, Plot No, District..."></textarea>
-                                </div>
-
-                                <div class="form-group col-md-12" id="paymentMethodGroup">
-                                    <label>How do you want to pay? <span class="red-text"> * </span></label>
-                                    <div class="rm-methods" id="payToggle">
-                                        <button type="button" class="rm-method active" data-pay="transfer" onclick="switchMethod('transfer')">
-                                            <i class="fa fa-university" aria-hidden="true"></i>
-                                            <span><b>Bank Transfer</b><small>Pay into the dedicated account below</small></span>
-                                            <i class="fa fa-check-circle rm-method-check" aria-hidden="true"></i>
-                                        </button>
-                                        <button type="button" class="rm-method" data-pay="card" onclick="switchMethod('card')">
-                                            <i class="fa fa-credit-card" aria-hidden="true"></i>
-                                            <span><b>Card</b><small>Visa, Mastercard &amp; Verve via Paystack</small></span>
-                                            <i class="fa fa-check-circle rm-method-check" aria-hidden="true"></i>
-                                        </button>
-                                    </div>
-                                </div>
-
-                                <div class="col-md-12" id="cardPayWrap" style="display: none;">
-                                    <div class="rm-card-note">
-                                        <i class="fa fa-lock" aria-hidden="true"></i>
-                                        <div><b>Secure card checkout via Paystack</b><br>Click Submit to open the Paystack payment window. Your card details never touch our server.</div>
-                                    </div>
-                                </div>
-
-                                <div class="col-md-12" id="transferBox">
-                                    <div class="va-head">
-                                        <h3><i class="fa fa-university" aria-hidden="true"></i> Bank Transfer</h3>
-                                        <span class="va-live">Permanent Fixed Account</span>
-                                        <span class="va-timer">No Expiry</span>
-                                    </div>
-                                    <div class="va-body">
-                                        <div class="va-bank">
-                                            <div class="va-bank-logo" id="vaBankLogo">T</div>
-                                            <div>
-                                                <small>Receiving Bank</small>
-                                                <b id="vaBankName">Titan Bank — Paystack-Titan</b>
-                                            </div>
-                                        </div>
-
-                                        <div class="va-acct">
-                                            <small>Account Number</small>
-                                            <div class="num" id="vaNumber">9652097089</div>
-                                            <button type="button" class="copy-btn" onclick="copyVA('number')">Copy Account Number</button>
-                                        </div>
-
-                                        <div class="va-rows">
-                                            <div class="va-row"><span>Account Name</span><b id="vaName">LEGITOWNERCON/DEPARTMENT OF LAND ADMINISTRATION REMITA</b></div>
-                                            <div class="va-row"><span>Bank</span><b><span id="vaBankName2">Titan Bank — Paystack-Titan</span><button type="button" class="copy-inline" onclick="copyVA('bank')">Copy</button></b></div>
-                                            <div class="va-row"><span>Amount to Send</span><b><span id="vaAmount">&#8358;602,750.00</span><button type="button" class="copy-inline" onclick="copyVA('amount')">Copy</button></b></div>
-                                            <div class="va-row"><span>Narration / RRR</span><b><span id="vaNarr">3100-4578-9021</span><button type="button" class="copy-inline" onclick="copyVA('narr')">Copy</button></b></div>
-                                        </div>
-
-                                        <div class="va-note">
-                                            Send <b>exactly <span id="vaAmount2">&#8358;602,750.00</span></b> from any bank app to <b>9652097089 &ndash; Titan Bank</b>.
-                                            Use <b><span id="vaNarr2">3100-4578-9021</span></b> as the narration so your payment can be matched.
-                                            This is a permanent fixed account; the same number is used for every payment.
-                                        </div>
-
-                                        <div class="va-actions">
-                                            <button type="button" class="btn-confirm" onclick="confirmTransfer()">I Have Sent It</button>
-                                            <button type="button" class="btn-refresh" onclick="generateRRR()">Generate New RRR</button>
-                                        </div>
-                                        <div class="va-fineprint">
-                                            Fixed Paystack Dedicated Virtual Account: 9652097089 &bull; Titan Bank &bull; LEGITOWNERCON/DEPARTMENT OF LAND ADMINISTRATION REMITA
-                                        </div>
-                                    </div>
+                                <div class="form-group col-md-12" id="turnstileGroup" style="padding-top: 8px; padding-bottom: 10px;">
+                                    <div id="turnstileWidget" class="cf-turnstile rm-turnstile{{ $turnstileTestMode ? ' rm-turnstile-test' : '' }}" data-sitekey="{{ $turnstileSiteKey }}" data-theme="light" data-callback="onTurnstileSuccess" data-expired-callback="onTurnstileExpired" data-error-callback="onTurnstileError" data-timeout-callback="onTurnstileExpired"></div>
+                                    <span id="turnstileError" class="rm-captcha-error" style="display: none;"></span>
                                 </div>
 
                                 <div class="form-group col-md-12" style="padding: 0 !important;">
@@ -417,78 +352,92 @@
                                     </div>
                                     <div style="display: flex; justify-content: space-between; width: 100%; column-gap: 16px;">
                                         <button type="button" id="formReset" class="button large effect fill-horizontal" onclick="resetForm()" style="border-color: #f36b38 !important; flex: 1; text-align: center; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 20px; text-transform: none; margin: 0; padding: 0 16px;"><span style="color: #f36b38 !important;">Reset</span></button>
-                                        <button type="button" id="submit" class="button green large fill-horizontal effect" onclick="submitPayment()" style="flex: 1; text-align: center; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 20px; background-color: #f36b38; border-color: #f36b38; text-transform: none; margin: 0; padding: 0 16px;"><span style="color: #fff !important;">Submit</span></button>
+                                        <button type="button" id="submit" class="button green large fill-horizontal effect" onclick="continueToPayment()" style="flex: 1; text-align: center; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 20px; background-color: #f36b38; border-color: #f36b38; text-transform: none; margin: 0; padding: 0 16px;"><span style="color: #fff !important;">Submit</span></button>
                                     </div>
-                                    <div class="rm-processing hidden" id="processingInvoice">Processing... <img src="{{ asset('assets/remita/img/loading.gif') }}" alt=""></div>
+                                </div>
+                                </div>
+
+                                <div id="paymentStep" style="display: none;">
+                                    <div class="form-group col-md-12" id="paymentMethodGroup">
+                                        <label>How do you want to pay? <span class="red-text"> * </span></label>
+                                        <div class="rm-methods" id="payToggle">
+                                            <button type="button" class="rm-method active" data-pay="transfer" onclick="switchMethod('transfer')">
+                                                <i class="fa fa-university" aria-hidden="true"></i>
+                                                <span><b>Bank Transfer</b><small>Pay into the dedicated account below</small></span>
+                                                <i class="fa fa-check-circle rm-method-check" aria-hidden="true"></i>
+                                            </button>
+                                            <button type="button" class="rm-method" data-pay="card" onclick="switchMethod('card')">
+                                                <i class="fa fa-credit-card" aria-hidden="true"></i>
+                                                <span><b>Card</b><small>Visa, Mastercard &amp; Verve via Paystack</small></span>
+                                                <i class="fa fa-check-circle rm-method-check" aria-hidden="true"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    <div class="col-md-12" id="cardPayWrap" style="display: none;">
+                                        <div class="rm-card-note">
+                                            <i class="fa fa-lock" aria-hidden="true"></i>
+                                            <div><b>Secure card checkout via Paystack</b><br>Click Pay with Paystack to open the secure payment window. Your card details never touch our server.</div>
+                                        </div>
+                                        <div class="va-actions" style="margin-bottom: 15px;">
+                                            <button type="button" id="cardPayButton" class="btn-confirm" onclick="payWithPaystack()"><i class="fa fa-credit-card" aria-hidden="true"></i>Pay with Paystack</button>
+                                        </div>
+                                    </div>
+
+                                    <div class="col-md-12" id="transferBox">
+                                        <div class="va-head">
+                                            <h3><i class="fa fa-university" aria-hidden="true"></i> Bank Transfer</h3>
+                                            <span class="va-live">Permanent Fixed Account</span>
+                                            <span class="va-timer">No Expiry</span>
+                                        </div>
+                                        <div class="va-body">
+                                            <div class="va-bank">
+                                                <div class="va-bank-logo" id="vaBankLogo">T</div>
+                                                <div>
+                                                    <small>Receiving Bank</small>
+                                                    <b id="vaBankName">Titan Bank — Paystack-Titan</b>
+                                                </div>
+                                            </div>
+
+                                            <div class="va-acct">
+                                                <small>Account Number</small>
+                                                <div class="num" id="vaNumber">9652097089</div>
+                                                <button type="button" class="copy-btn" onclick="copyVA('number')">Copy Account Number</button>
+                                            </div>
+
+                                            <div class="va-rows">
+                                                <div class="va-row"><span>Account Name</span><b id="vaName">LEGITOWNERCON/DEPARTMENT OF LAND ADMINISTRATION REMITA</b></div>
+                                                <div class="va-row"><span>Bank</span><b><span id="vaBankName2">Titan Bank — Paystack-Titan</span><button type="button" class="copy-inline" onclick="copyVA('bank')">Copy</button></b></div>
+                                                <div class="va-row"><span>Amount to Send</span><b><span id="vaAmount">&#8358;602,750.00</span><button type="button" class="copy-inline" onclick="copyVA('amount')">Copy</button></b></div>
+                                                <div class="va-row"><span>Narration / RRR</span><b><span id="vaNarr">3100-4578-9021</span><button type="button" class="copy-inline" onclick="copyVA('narr')">Copy</button></b></div>
+                                            </div>
+
+                                            <div class="va-note">
+                                                Send <b>exactly <span id="vaAmount2">&#8358;602,750.00</span></b> from any bank app to <b>9652097089 &ndash; Titan Bank</b>.
+                                                Use <b><span id="vaNarr2">3100-4578-9021</span></b> as the narration so your payment can be matched.
+                                                This is a permanent fixed account; the same number is used for every payment.
+                                            </div>
+
+                                            <div class="va-actions">
+                                                <button type="button" class="btn-confirm" onclick="confirmTransfer()">I Have Sent It</button>
+                                                <button type="button" class="btn-refresh" onclick="generateRRR()">Generate New RRR</button>
+                                            </div>
+                                            <div class="va-fineprint">
+                                                Fixed Paystack Dedicated Virtual Account: 9652097089 &bull; Titan Bank &bull; LEGITOWNERCON/DEPARTMENT OF LAND ADMINISTRATION REMITA
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="form-group col-md-12" style="padding: 0 !important;">
+                                        <div style="display: flex; justify-content: flex-start; width: 100%;">
+                                            <button type="button" id="backToDetails" class="button large effect fill-horizontal" onclick="goBackToDetails()" style="border-color: #f36b38 !important; flex: 0 1 220px; text-align: center; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 20px; text-transform: none; margin: 0; padding: 0 16px;"><span style="color: #f36b38 !important;">Back</span></button>
+                                        </div>
+                                        <div class="rm-processing hidden" id="processingInvoice">Processing... <img src="{{ asset('assets/remita/img/loading.gif') }}" alt=""></div>
+                                    </div>
                                 </div>
                             </form>
                         </div>
                     </div>
-                </div>
-            </div>
-
-            <div class="col-md-4">
-                <div id="summaryPanel" class="rm-summary">
-                    <div class="form-group" style="background: #f2f2f2; padding: 0px !important;">
-                        <div id="instructionTitle" class="text-center" style="background: #f27906; padding: 15px;">
-                            <h5 style="color: #fff !important; margin-bottom: 0px; letter-spacing: 5px;">PAYMENT SUMMARY</h5>
-                        </div>
-                        <div class="col-md-12" id="subTotal" style="padding: 15px; font-size: 15px; font-weight: bold;">
-                            <span class="setCurrencySign">&#8358;</span> <span id="subTotalSpan" style="padding-top: 10px;">600,750.00</span>
-                            <div style="border-top: 1px solid #eae7e7">
-                                <span style="font-size: 11px; color: #9e9b9b !important; letter-spacing: 2px; text-transform: uppercase;">
-                                    Amount( <span class="setCurrencySign" style="font-size: 11px; color: #9e9b9b !important; letter-spacing: 2px;">&#8358;</span> )
-                                </span>
-                            </div>
-                        </div>
-                        <div class="col-md-12" id="serviceCharge" style="padding: 0px 15px 12px; font-size: 15px; font-weight: bold;">
-                            <span class="setCurrencySign" style="color: #f27906 !important;">&#8358;</span>
-                            <span class="serviceCharge" style="padding-top: 10px; color: #f27906 !important;">2,000.00</span>
-                            <div style="border-top: 1px solid #eae7e7">
-                                <span style="font-size: 11px; color: #9e9b9b !important; letter-spacing: 2px; text-transform: uppercase;">
-                                    Service Charge ( <span class="setCurrencySign" style="font-size: 11px; color: #9e9b9b !important; letter-spacing: 2px;">&#8358;</span> )
-                                </span>
-                            </div>
-                        </div>
-                        <div class="col-md-12" id="serviceVATFEE" style="padding: 0px 15px 12px; font-size: 15px; font-weight: bold;">
-                            <span class="setCurrencySign" style="color: #f27906 !important;">&#8358;</span>
-                            <span class="serviceVATFEE" style="padding-top: 10px; color: #f27906 !important;">0.00</span>
-                            <div style="border-top: 1px solid #eae7e7">
-                                <span style="font-size: 11px; color: #9e9b9b !important; letter-spacing: 2px; text-transform: uppercase;">
-                                    SERVICE VAT FEE ( <span class="setCurrencySign" style="font-size: 11px; color: #9e9b9b !important; letter-spacing: 2px;">&#8358;</span> )
-                                </span>
-                            </div>
-                        </div>
-                        <div class="col-md-11" id="totalAmoutToPay" style="font-size: 25px; font-weight: bold; background: #fff; margin: 10px;">
-                            <span class="setCurrencySign" style="color: #006d67 !important;">&#8358;</span>
-                            <span style="padding-top: 10px; color: #006d67 !important;" class="totalAmoutToPay">602,750.00</span>
-                            <span style="float: right; font-size: 15px;"><i class="fa fa-check-circle-o" style="color: #006d67 !important;" aria-hidden="true"></i></span>
-                            <div style="border-top: 1px solid #eae7e7">
-                                <span style="font-size: 11px; color: #9e9b9b !important; letter-spacing: 2px; text-transform: uppercase;">
-                                    TOTAL AMOUNT ( <span class="setCurrencySign" style="font-size: 11px; color: #9e9b9b !important; letter-spacing: 2px;">&#8358;</span> )
-                                </span>
-                            </div>
-                        </div>
-                        <div class="col-md-12" id="amountInWords" style="padding: 15px; font-size: 13px;">
-                            <span id="output" style="color: #c5212b !important; font-style: italic; padding-top: 10px;">Six Hundred And Two Thousand, Seven Hundred And Fifty Naira Only</span>
-                            <div style="border-top: 1px solid #eae7e7">
-                                <span style="font-size: 11px; color: #9e9b9b !important; letter-spacing: 2px; text-transform: uppercase;">
-                                    AMOUNT IN WORDS ( <span class="setCurrencySign" style="font-size: 11px; color: #9e9b9b !important; letter-spacing: 2px;">&#8358;</span> )
-                                </span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <div class="container" id="historySection" style="display: none;">
-        <div class="row">
-            <div class="col-md-12">
-                <div class="rm-history">
-                    <h3>Recent Transactions</h3>
-                    <div class="rm-h-list" id="historyList"></div>
                 </div>
             </div>
         </div>
@@ -603,13 +552,7 @@
 </footer>
 
 <div style="display: none;">
-    <span id="displayAmount">&#8358;600,750.00</span>
     <span id="rrrNum">3100-4578-9021</span>
-    <span id="sumName">&mdash;</span>
-    <span id="sumPurpose">Payment For Fresh Application</span>
-    <span id="sumFee">&#8358;2,000.00</span>
-    <span id="sumTotal">&#8358;602,750.00</span>
-    <span id="secureText"></span>
 </div>
 
 <div id="toast"></div>
@@ -642,6 +585,17 @@
     };
 
     var selectedMethod = "transfer";
+    var turnstileToken = "";
+    var submitTimer = null;
+    var isSubmitLoading = false;
+
+    var BILLERS = @json($billers);
+    var SERVICES_URL_TEMPLATE = @json(route('payment.biller-services', ['billerId' => '__BILLER_ID__']));
+    var activeBillerId = "";
+    var servicesRequestSeq = 0;
+    var BILLER_RESULT_LIMIT = 30;
+    var billerMatches = [];
+    var activeBillerIndex = -1;
 
     function fmt(n) {
         return Number(n || 0).toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -657,54 +611,6 @@
 
     function getAmount() {
         return FIXED_AMOUNT;
-    }
-
-    function numberToWords(num) {
-        var ones = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen"];
-        var tens = ["", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"];
-
-        function belowThousand(n) {
-            var s = "";
-            if (n >= 100) {
-                s += ones[Math.floor(n / 100)] + " Hundred";
-                n = n % 100;
-                if (n) {
-                    s += " And ";
-                }
-            }
-            if (n >= 20) {
-                s += tens[Math.floor(n / 10)];
-                if (n % 10) {
-                    s += "-" + ones[n % 10];
-                }
-            } else if (n > 0) {
-                s += ones[n];
-            }
-            return s;
-        }
-
-        num = Math.floor(Math.abs(Number(num) || 0));
-        if (num === 0) {
-            return "Zero Naira Only";
-        }
-
-        var units = [
-            { value: 1000000000, label: "Billion" },
-            { value: 1000000, label: "Million" },
-            { value: 1000, label: "Thousand" }
-        ];
-        var parts = [];
-        for (var i = 0; i < units.length; i++) {
-            if (num >= units[i].value) {
-                var q = Math.floor(num / units[i].value);
-                parts.push(belowThousand(q) + " " + units[i].label);
-                num = num % units[i].value;
-            }
-        }
-        if (num > 0) {
-            parts.push(belowThousand(num));
-        }
-        return parts.join(", ") + " Naira Only";
     }
 
     function showFormError(message) {
@@ -724,6 +630,61 @@
         var box = document.getElementById("formError");
         if (box) {
             box.classList.add("hidden");
+        }
+    }
+
+    function showTurnstileError(message) {
+        var error = document.getElementById("turnstileError");
+        if (!error) {
+            return;
+        }
+        error.textContent = message;
+        error.style.display = "block";
+    }
+
+    function hideTurnstileError() {
+        var error = document.getElementById("turnstileError");
+        if (!error) {
+            return;
+        }
+        error.textContent = "";
+        error.style.display = "none";
+    }
+
+    function onTurnstileSuccess(token) {
+        turnstileToken = token || "";
+        hideTurnstileError();
+    }
+
+    function onTurnstileExpired() {
+        turnstileToken = "";
+        showTurnstileError("Verification expired. Please verify you are human again.");
+    }
+
+    function onTurnstileError() {
+        turnstileToken = "";
+        showTurnstileError("Security check could not load. Please disable any ad blocker and try again.");
+    }
+
+    function getTurnstileToken() {
+        if (typeof turnstile !== "undefined") {
+            try {
+                var response = turnstile.getResponse();
+                if (response) {
+                    return response;
+                }
+            } catch (e) {}
+        }
+        return turnstileToken;
+    }
+
+    function resetTurnstile() {
+        turnstileToken = "";
+        hideTurnstileError();
+        if (typeof turnstile !== "undefined") {
+            try {
+                turnstile.reset();
+            } catch (e) {}
         }
     }
 
@@ -747,6 +708,370 @@
         return String(s || "").replace(/[&<>"']/g, function (m) {
             return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m];
         });
+    }
+
+    function normalizeLabel(value) {
+        return String(value || "").trim().toUpperCase();
+    }
+
+    function findBillerByLabel(label) {
+        var normalized = normalizeLabel(label);
+        if (!normalized) {
+            return null;
+        }
+        for (var i = 0; i < BILLERS.length; i++) {
+            if (normalizeLabel(BILLERS[i].label) === normalized) {
+                return BILLERS[i];
+            }
+        }
+        return null;
+    }
+
+    function filterBillers(phrase) {
+        var query = String(phrase || "").trim().toLowerCase();
+        if (!query) {
+            return [];
+        }
+        var matches = [];
+        for (var i = 0; i < BILLERS.length; i++) {
+            if (String(BILLERS[i].label || "").toLowerCase().indexOf(query) !== -1) {
+                matches.push(BILLERS[i]);
+                if (matches.length >= BILLER_RESULT_LIMIT) {
+                    break;
+                }
+            }
+        }
+        return matches;
+    }
+
+    function highlightBillerLabel(label, phrase) {
+        var text = String(label || "");
+        var query = String(phrase || "").trim();
+        if (!query) {
+            return escapeHtml(text);
+        }
+        var lowerText = text.toLowerCase();
+        var lowerQuery = query.toLowerCase();
+        var html = "";
+        var start = 0;
+        var index;
+        while ((index = lowerText.indexOf(lowerQuery, start)) !== -1) {
+            html += escapeHtml(text.slice(start, index)) + "<b>" + escapeHtml(text.slice(index, index + query.length)) + "</b>";
+            start = index + query.length;
+        }
+        return html + escapeHtml(text.slice(start));
+    }
+
+    function isBillerDropdownOpen() {
+        var dropdown = document.getElementById("billerDropdown");
+        return !!(dropdown && dropdown.classList.contains("open"));
+    }
+
+    function updateActiveBillerOption() {
+        var list = document.getElementById("billerList");
+        var input = document.getElementById("whoDoYouWantToPay");
+        if (!list) {
+            return;
+        }
+        var items = list.children;
+        for (var i = 0; i < items.length; i++) {
+            var isActive = i === activeBillerIndex;
+            items[i].classList.toggle("selected", isActive);
+            items[i].setAttribute("aria-selected", isActive ? "true" : "false");
+        }
+        if (!input) {
+            return;
+        }
+        if (activeBillerIndex >= 0 && items[activeBillerIndex]) {
+            input.setAttribute("aria-activedescendant", items[activeBillerIndex].id);
+            if (items[activeBillerIndex].scrollIntoView) {
+                items[activeBillerIndex].scrollIntoView({ block: "nearest" });
+            }
+        } else {
+            input.removeAttribute("aria-activedescendant");
+        }
+    }
+
+    function openBillerDropdown() {
+        var dropdown = document.getElementById("billerDropdown");
+        var input = document.getElementById("whoDoYouWantToPay");
+        if (dropdown) {
+            dropdown.classList.add("open");
+        }
+        if (input) {
+            input.setAttribute("aria-expanded", "true");
+        }
+        updateActiveBillerOption();
+    }
+
+    function closeBillerDropdown() {
+        activeBillerIndex = -1;
+        var dropdown = document.getElementById("billerDropdown");
+        var input = document.getElementById("whoDoYouWantToPay");
+        if (dropdown) {
+            dropdown.classList.remove("open");
+        }
+        if (input) {
+            input.setAttribute("aria-expanded", "false");
+        }
+        updateActiveBillerOption();
+    }
+
+    function renderBillerDropdown() {
+        var input = document.getElementById("whoDoYouWantToPay");
+        var list = document.getElementById("billerList");
+        var phrase = input ? String(input.value || "").trim() : "";
+        billerMatches = filterBillers(phrase);
+        activeBillerIndex = -1;
+        if (list) {
+            list.innerHTML = "";
+            for (var i = 0; i < billerMatches.length; i++) {
+                var biller = billerMatches[i];
+                var li = document.createElement("li");
+                li.id = "billerOption" + i;
+                li.setAttribute("role", "option");
+                li.setAttribute("aria-selected", "false");
+                li.innerHTML = '<div class="eac-item">' + highlightBillerLabel(biller.label, phrase) + "</div>";
+                (function (index) {
+                    li.addEventListener("mouseover", function () {
+                        activeBillerIndex = index;
+                        updateActiveBillerOption();
+                    });
+                    li.addEventListener("mousedown", function (event) {
+                        event.preventDefault();
+                    });
+                    li.addEventListener("click", function (event) {
+                        event.preventDefault();
+                        selectBillerByIndex(index);
+                    });
+                })(i);
+                list.appendChild(li);
+            }
+        }
+        if (!billerMatches.length) {
+            closeBillerDropdown();
+            return;
+        }
+        openBillerDropdown();
+    }
+
+    function selectBillerByIndex(index) {
+        if (index < 0 || index >= billerMatches.length) {
+            return;
+        }
+        chooseBiller(billerMatches[index]);
+    }
+
+    function chooseBiller(biller) {
+        if (!biller) {
+            return;
+        }
+        var input = document.getElementById("whoDoYouWantToPay");
+        var hidden = document.getElementById("whoDoYouWantToPayId");
+        if (input) {
+            input.value = biller.label;
+        }
+        if (hidden) {
+            hidden.value = String(biller.id);
+        }
+        closeBillerDropdown();
+        billerMatches = [];
+        activeBillerIndex = -1;
+        hideFormError();
+        if (String(biller.id) === String(activeBillerId)) {
+            return;
+        }
+        activeBillerId = String(biller.id);
+        loadBillerServices(activeBillerId);
+    }
+
+    function selectedPurposeText() {
+        var sel = document.getElementById("purpose");
+        if (!sel || sel.selectedIndex < 0) {
+            return "";
+        }
+        var opt = sel.options[sel.selectedIndex];
+        return opt ? String(opt.textContent || opt.text || "").trim() : "";
+    }
+
+    function setPurposeMessage(message) {
+        var sel = document.getElementById("purpose");
+        if (!sel) {
+            return;
+        }
+        sel.innerHTML = "";
+        var option = document.createElement("option");
+        option.value = "";
+        option.textContent = message || "Select who you want to pay first";
+        sel.appendChild(option);
+        sel.disabled = true;
+    }
+
+    function populatePurposeOptions(services, selectedId) {
+        var sel = document.getElementById("purpose");
+        if (!sel) {
+            return;
+        }
+        sel.innerHTML = "";
+        var placeholder = document.createElement("option");
+        placeholder.value = "";
+        placeholder.textContent = "Name of Service/Purpose";
+        sel.appendChild(placeholder);
+        var hasSelected = false;
+        (services || []).forEach(function (service) {
+            var opt = document.createElement("option");
+            opt.value = String(service.id);
+            opt.textContent = service.name;
+            if (String(service.id) === String(selectedId || "")) {
+                hasSelected = true;
+            }
+            sel.appendChild(opt);
+        });
+        sel.value = hasSelected ? String(selectedId) : "";
+        sel.disabled = !(services && services.length);
+        if (!services || !services.length) {
+            placeholder.textContent = "No services available for this biller";
+        }
+    }
+
+    function setServicesLoading() {
+        setPurposeMessage("Loading services...");
+    }
+
+    function resetBillerSelection(message) {
+        activeBillerId = "";
+        servicesRequestSeq++;
+        var hidden = document.getElementById("whoDoYouWantToPayId");
+        if (hidden) {
+            hidden.value = "";
+        }
+        billerMatches = [];
+        activeBillerIndex = -1;
+        closeBillerDropdown();
+        setPurposeMessage(message);
+    }
+
+    function loadBillerServices(billerId) {
+        var requestSeq = ++servicesRequestSeq;
+        setServicesLoading();
+        fetch(SERVICES_URL_TEMPLATE.replace("__BILLER_ID__", encodeURIComponent(billerId)))
+            .then(function (response) {
+                if (!response.ok) {
+                    throw new Error("Request failed");
+                }
+                return response.json();
+            })
+            .then(function (data) {
+                if (requestSeq !== servicesRequestSeq) {
+                    return;
+                }
+                var services = Array.isArray(data.services) ? data.services : [];
+                populatePurposeOptions(services, "");
+            })
+            .catch(function () {
+                if (requestSeq !== servicesRequestSeq) {
+                    return;
+                }
+                activeBillerId = "";
+                populatePurposeOptions([], "");
+                toast("Could not load services for that biller. Please try again.", true);
+            });
+    }
+
+    function onBillerInput() {
+        var input = document.getElementById("whoDoYouWantToPay");
+        var hidden = document.getElementById("whoDoYouWantToPayId");
+        var text = input ? String(input.value || "").trim() : "";
+        if (text === "") {
+            resetBillerSelection("Select who you want to pay first");
+            return;
+        }
+        var exact = findBillerByLabel(text);
+        if (!exact || !hidden || hidden.value !== String(exact.id)) {
+            resetBillerSelection("Select a valid biller from the list");
+        }
+        renderBillerDropdown();
+    }
+
+    function onBillerFocus() {
+        var input = document.getElementById("whoDoYouWantToPay");
+        if (!input) {
+            return;
+        }
+        if (String(input.value || "").trim() !== "") {
+            renderBillerDropdown();
+        }
+    }
+
+    function onBillerBlur() {
+        setTimeout(function () {
+            var active = document.activeElement;
+            if (active && active.closest && active.closest("#billerDropdown")) {
+                return;
+            }
+            closeBillerDropdown();
+            var input = document.getElementById("whoDoYouWantToPay");
+            var hidden = document.getElementById("whoDoYouWantToPayId");
+            var text = input ? String(input.value || "").trim() : "";
+            if (text === "") {
+                if (String(activeBillerId) !== "") {
+                    resetBillerSelection("Select who you want to pay first");
+                }
+                return;
+            }
+            var exact = findBillerByLabel(text);
+            if (exact) {
+                if (!hidden || hidden.value !== String(exact.id)) {
+                    chooseBiller(exact);
+                } else if (input) {
+                    input.value = exact.label;
+                }
+                return;
+            }
+            if (String(activeBillerId) !== "") {
+                resetBillerSelection("Select a valid biller from the list");
+            }
+        }, 200);
+    }
+
+    function onBillerKeyDown(event) {
+        var key = event.key || "";
+        if (key === "ArrowDown" || key === "ArrowUp") {
+            if (!isBillerDropdownOpen()) {
+                renderBillerDropdown();
+            }
+            if (!billerMatches.length) {
+                return;
+            }
+            event.preventDefault();
+            if (key === "ArrowDown") {
+                activeBillerIndex = activeBillerIndex < billerMatches.length - 1 ? activeBillerIndex + 1 : 0;
+            } else {
+                activeBillerIndex = activeBillerIndex > 0 ? activeBillerIndex - 1 : billerMatches.length - 1;
+            }
+            updateActiveBillerOption();
+            return;
+        }
+        if (key === "Enter") {
+            var input = document.getElementById("whoDoYouWantToPay");
+            var exact = findBillerByLabel(input ? input.value : "");
+            var dropdownOpen = isBillerDropdownOpen();
+            if (dropdownOpen || exact) {
+                event.preventDefault();
+            }
+            if (dropdownOpen && billerMatches.length && activeBillerIndex >= 0) {
+                selectBillerByIndex(activeBillerIndex);
+            } else if (exact) {
+                chooseBiller(exact);
+            } else if (dropdownOpen && billerMatches.length === 1) {
+                selectBillerByIndex(0);
+            }
+            return;
+        }
+        if (key === "Escape" && isBillerDropdownOpen()) {
+            event.preventDefault();
+            closeBillerDropdown();
+        }
     }
 
     function renderFixedAccount() {
@@ -779,37 +1104,6 @@
         if (vaN2) { vaN2.textContent = rrr; }
     }
 
-    function updateSummary() {
-        var amount = getAmount();
-        var fee = paystackFee(amount);
-        var total = amount + fee;
-        var setText = function (id, value) {
-            var el = document.getElementById(id);
-            if (el) { el.textContent = value; }
-        };
-
-        setText("subTotalSpan", fmt(amount));
-        setText("displayAmount", naira(amount));
-        setText("sumFee", naira(fee));
-        setText("sumTotal", naira(total));
-
-        var serviceCharge = document.querySelector("#serviceCharge .serviceCharge");
-        if (serviceCharge) { serviceCharge.textContent = fmt(fee); }
-        var vat = document.querySelector("#serviceVATFEE .serviceVATFEE");
-        if (vat) { vat.textContent = "0.00"; }
-        var totalEl = document.querySelector("#totalAmoutToPay .totalAmoutToPay");
-        if (totalEl) { totalEl.textContent = fmt(total); }
-        var words = document.getElementById("output");
-        if (words) { words.textContent = numberToWords(total); }
-
-        var nameEl = document.getElementById("fullName");
-        setText("sumName", (nameEl && nameEl.value.trim()) || "—");
-        var purposeEl = document.getElementById("purpose");
-        setText("sumPurpose", purposeEl ? purposeEl.value : "Payment For Fresh Application");
-
-        syncVAAmounts();
-    }
-
     function switchMethod(method, silent) {
         var m = method === "card" ? "card" : "transfer";
         var changed = m !== selectedMethod;
@@ -826,13 +1120,6 @@
         var cp = document.getElementById("cardPayWrap");
         if (cp) { cp.style.display = isTransfer ? "none" : "block"; }
 
-        var secure = document.getElementById("secureText");
-        if (secure) {
-            secure.innerHTML = isTransfer
-                ? "Transfer to fixed account <b>9652097089 &bull; Titan Bank</b>. Name: <b>LEGITOWNERCON/DEPARTMENT OF LAND ADMINISTRATION REMITA</b>."
-                : "Card payments via <b>Paystack Popup</b>. Your card details never touch our server.";
-        }
-
         if (isTransfer) {
             renderFixedAccount();
         }
@@ -840,7 +1127,7 @@
         if (!silent && changed) {
             toast(isTransfer
                 ? "Bank transfer selected — send to 9652097089 (Titan Bank)"
-                : "Card selected — Paystack secure popup will open when you click Submit");
+                : "Card selected — use Pay with Paystack below to complete payment");
         }
     }
 
@@ -850,7 +1137,6 @@
             sel.value = "₦";
             toast("Only NGN (Nigerian Naira) is supported for this payment.", true);
         }
-        updateSummary();
     }
 
     function copyText(text) {
@@ -926,6 +1212,17 @@
             return false;
         };
 
+        var billerInput = document.getElementById("whoDoYouWantToPay");
+        var billerHidden = document.getElementById("whoDoYouWantToPayId");
+        var biller = findBillerByLabel(billerInput ? billerInput.value : "");
+
+        if (!biller || !billerHidden || billerHidden.value !== String(biller.id)) {
+            return fail("Please select who you want to pay from the list");
+        }
+        var purposeEl = document.getElementById("purpose");
+        if (!purposeEl || !purposeEl.value) {
+            return fail("Please select name of service/purpose");
+        }
         if (name.length < 3) {
             return fail("Please enter payer's name");
         }
@@ -943,6 +1240,88 @@
         return true;
     }
 
+    function scrollToFormTop() {
+        var tabs = document.getElementById("tabs");
+        if (tabs && tabs.scrollIntoView) {
+            tabs.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+    }
+
+    function setSubmitLoading(isLoading) {
+        var btn = document.getElementById("submit");
+        if (!btn) {
+            return;
+        }
+        if (isLoading) {
+            if (!btn.dataset.defaultHtml) {
+                btn.dataset.defaultHtml = btn.innerHTML;
+            }
+            btn.classList.add("is-processing");
+            btn.disabled = true;
+            btn.setAttribute("aria-busy", "true");
+            btn.innerHTML = '<span class="rm-spinner" aria-hidden="true"></span><span style="color: #fff !important;">Please wait...</span>';
+        } else {
+            btn.classList.remove("is-processing");
+            btn.disabled = false;
+            btn.removeAttribute("aria-busy");
+            if (btn.dataset.defaultHtml) {
+                btn.innerHTML = btn.dataset.defaultHtml;
+            }
+        }
+    }
+
+    function cancelSubmitLoading() {
+        if (submitTimer !== null) {
+            clearTimeout(submitTimer);
+            submitTimer = null;
+        }
+        isSubmitLoading = false;
+        setSubmitLoading(false);
+    }
+
+    function openPaymentStep() {
+        var details = document.getElementById("detailsStep");
+        var payment = document.getElementById("paymentStep");
+        if (details) { details.style.display = "none"; }
+        if (payment) { payment.style.display = "block"; }
+        switchMethod(selectedMethod, true);
+        scrollToFormTop();
+    }
+
+    function continueToPayment() {
+        if (isSubmitLoading) {
+            return;
+        }
+        if (!validate()) {
+            return;
+        }
+        if (!getTurnstileToken()) {
+            var message = "Please verify you are human";
+            showTurnstileError(message);
+            showFormError(message);
+            toast(message, true);
+            return;
+        }
+        hideTurnstileError();
+        isSubmitLoading = true;
+        setSubmitLoading(true);
+        submitTimer = setTimeout(function () {
+            submitTimer = null;
+            isSubmitLoading = false;
+            setSubmitLoading(false);
+            openPaymentStep();
+        }, 3000);
+    }
+
+    function goBackToDetails() {
+        var details = document.getElementById("detailsStep");
+        var payment = document.getElementById("paymentStep");
+        if (payment) { payment.style.display = "none"; }
+        if (details) { details.style.display = "block"; }
+        hideFormError();
+        scrollToFormTop();
+    }
+
     function confirmTransfer() {
         if (!validate()) {
             return;
@@ -950,8 +1329,7 @@
         var name = document.getElementById("fullName").value.trim();
         var email = document.getElementById("email").value.trim();
         var phone = document.getElementById("phone").value.trim();
-        var purpose = document.getElementById("purpose").value;
-        var notes = document.getElementById("notes").value.trim();
+        var purpose = selectedPurposeText();
         var rrr = document.getElementById("rrrNum").textContent.trim();
         var amount = getAmount() + paystackFee(getAmount());
         var ref = "TRF-" + Date.now() + "-" + Math.floor(Math.random() * 100000);
@@ -960,7 +1338,6 @@
             email: email,
             phone: phone,
             purpose: purpose,
-            notes: "Transfer to " + FIXED_VIRTUAL_ACCOUNT.bank + " " + FIXED_VIRTUAL_ACCOUNT.number,
             rrr: rrr,
             amount: amount,
             ref: ref,
@@ -981,16 +1358,15 @@
         var name = document.getElementById("fullName").value.trim();
         var email = document.getElementById("email").value.trim();
         var phone = document.getElementById("phone").value.trim();
-        var purpose = document.getElementById("purpose").value;
-        var notes = document.getElementById("notes").value.trim();
+        var purpose = selectedPurposeText();
         var rrr = document.getElementById("rrrNum").textContent.trim();
         var amount = getAmount();
         var kobo = Math.round(amount * 100);
         var ref = "RMTA-" + Date.now() + "-" + Math.floor(Math.random() * 100000);
-        var submitBtn = document.getElementById("submit");
+        var payBtn = document.getElementById("cardPayButton");
 
-        if (submitBtn) {
-            submitBtn.classList.add("is-processing");
+        if (payBtn) {
+            payBtn.classList.add("is-processing");
         }
 
         var handler = PaystackPop.setup({
@@ -1005,28 +1381,26 @@
                     { display_name: "Phone", variable_name: "phone", value: phone },
                     { display_name: "RRR", variable_name: "rrr", value: rrr },
                     { display_name: "Purpose", variable_name: "purpose", value: purpose },
-                    { display_name: "Notes", variable_name: "notes", value: notes },
                     { display_name: "Channel", variable_name: "channel", value: "card" }
                 ]
             },
             channels: ["card"],
             label: "Remita RRR " + rrr,
             onClose: function () {
-                if (submitBtn) {
-                    submitBtn.classList.remove("is-processing");
+                if (payBtn) {
+                    payBtn.classList.remove("is-processing");
                 }
                 toast("Payment popup closed — no charge made.", true);
             },
             callback: function (response) {
-                if (submitBtn) {
-                    submitBtn.classList.remove("is-processing");
+                if (payBtn) {
+                    payBtn.classList.remove("is-processing");
                 }
                 onPaymentSuccess(response, {
                     name: name,
                     email: email,
                     phone: phone,
                     purpose: purpose,
-                    notes: notes,
                     rrr: rrr,
                     amount: amount,
                     ref: response.reference || ref
@@ -1035,14 +1409,6 @@
         });
 
         handler.openIframe();
-    }
-
-    function submitPayment() {
-        if (selectedMethod === "card") {
-            payWithPaystack();
-        } else {
-            confirmTransfer();
-        }
     }
 
     function onPaymentSuccess(resp, data) {
@@ -1061,24 +1427,9 @@
         document.getElementById("receiptBox").innerHTML = receiptHtml;
         document.getElementById("successModal").classList.add("show");
 
-        try {
-            var h = JSON.parse(localStorage.getItem("remita_payments") || "[]");
-            if (!Array.isArray(h)) {
-                h = [];
-            }
-            h.unshift({
-                ref: data.ref,
-                rrr: data.rrr,
-                name: data.name,
-                amount: data.amount,
-                date: new Date().toISOString()
-            });
-            localStorage.setItem("remita_payments", JSON.stringify(h.slice(0, 12)));
-            renderHistory();
-        } catch (e) {}
-
         toast("Payment successful! Ref: " + data.ref);
         generateRRR(true);
+        resetTurnstile();
     }
 
     function closeModal() {
@@ -1086,48 +1437,22 @@
     }
 
     function resetForm() {
+        cancelSubmitLoading();
+        var billerInput = document.getElementById("whoDoYouWantToPay");
+        if (billerInput) {
+            billerInput.value = "";
+        }
+        resetBillerSelection("Select who you want to pay first");
         document.getElementById("fullName").value = "";
         document.getElementById("phone").value = "";
         document.getElementById("email").value = "";
-        document.getElementById("notes").value = "";
-        document.getElementById("purpose").selectedIndex = 0;
         document.getElementById("selectCurrency").value = "₦";
         selectedMethod = "";
-        switchMethod("transfer", true);
+        goBackToDetails();
+        resetTurnstile();
         hideFormError();
-        updateSummary();
         toast("Form reset");
     }
-
-    function renderHistory() {
-        var section = document.getElementById("historySection");
-        var box = document.getElementById("historyList");
-        if (!section || !box) {
-            return;
-        }
-        var h = [];
-        try {
-            h = JSON.parse(localStorage.getItem("remita_payments") || "[]");
-        } catch (e) {
-            h = [];
-        }
-        if (!Array.isArray(h) || !h.length) {
-            section.style.display = "none";
-            box.innerHTML = "";
-            return;
-        }
-        section.style.display = "block";
-        box.innerHTML = h.map(function (t) {
-            return "<div class=\"rm-h-item\">" +
-                "<div style=\"display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px\"><b>" + escapeHtml(t.ref) + "</b><span class=\"rm-h-status\">SUCCESS</span></div>" +
-                "<div>RRR: <b>" + escapeHtml(t.rrr) + "</b></div>" +
-                "<div>" + escapeHtml(t.name) + " &bull; " + naira(t.amount) + "</div>" +
-                "<div style=\"color:#888;font-size:11.5px\">" + new Date(t.date).toLocaleString() + "</div>" +
-                "</div>";
-        }).join("");
-    }
-
-    document.getElementById("fullName").addEventListener("input", updateSummary);
 
     (function () {
         var el = document.getElementById("js-copy-right");
@@ -1136,9 +1461,7 @@
         }
     })();
 
-    updateSummary();
     renderFixedAccount();
-    renderHistory();
     switchMethod("transfer", true);
 </script>
 </body>
