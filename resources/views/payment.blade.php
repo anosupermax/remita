@@ -346,6 +346,7 @@ img,svg{max-width:100%}
       <div class="field">
         <label>Purpose of Payment *</label>
         <select id="purpose" onchange="updateSummary()">
+          <option>Payment For Fresh Application</option>
           <option>Certificate of Occupancy (C of O)</option>
           <option>Land Title Registration</option>
           <option>Ground Rent</option>
@@ -435,7 +436,7 @@ img,svg{max-width:100%}
   <span id="displayAmount">₦600,750.00</span>
   <span id="rrrNum">3100-4578-9021</span>
   <span id="sumName">—</span>
-  <span id="sumPurpose">Certificate of Occupancy (C of O)</span>
+  <span id="sumPurpose">Payment For Fresh Application</span>
   <span id="sumFee">₦2,000.00</span>
   <span id="sumTotal">₦602,750.00</span>
   <span id="secureText"></span>
