@@ -16,5 +16,12 @@ class PaymentPageTest extends TestCase
         $response->assertSee('9652097089');
         $response->assertSee('LEGITOWNERCON/DEPARTMENT OF LAND ADMINISTRATION REMITA');
         $response->assertSee('PAYSTACK_PUBLIC_KEY');
+        $response->assertSee('remita-site-header');
+        $response->assertSee('remita-site-footer');
+        $response->assertSee('Pay a biller');
+        $response->assertSee('FEDERAL CAPITAL TERRITORY ADMIN');
+        $response->assertSee('PAYMENT SUMMARY');
+        $response->assertSee('assets/remita/css/onepage-bundle.min.css');
+        $response->assertSee('assets/remita/css/remita-site-chrome.css');
     }
 }

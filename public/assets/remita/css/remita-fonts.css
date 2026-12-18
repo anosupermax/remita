@@ -1,0 +1,58 @@
+/* Inter -- the Remita design system's canonical face, self-hosted to match
+   remita.net, which serves it from its own origin rather than Google Fonts.
+
+   Only the four weights the design system registers are shipped here; the
+   upstream family has nine, but nothing in the token set references the others.
+
+   Paths are relative to this file, matching the convention font-icons.css uses
+   for flaticon, so the context root can move without editing this file. */
+
+@font-face {
+  font-family: "Inter";
+  src: url("fonts/inter/Inter-Regular.woff2") format("woff2"),
+       url("fonts/inter/Inter-Regular.woff") format("woff");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Inter";
+  src: url("fonts/inter/Inter-Medium.woff2") format("woff2"),
+       url("fonts/inter/Inter-Medium.woff") format("woff");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Inter";
+  src: url("fonts/inter/Inter-SemiBold.woff2") format("woff2"),
+       url("fonts/inter/Inter-SemiBold.woff") format("woff");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Inter";
+  src: url("fonts/inter/Inter-Bold.woff2") format("woff2"),
+       url("fonts/inter/Inter-Bold.woff") format("woff");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* The face as a token. Component styles across the app read `var(--sans)`, but each
+   defined it locally on its own theme class -- 18 copies of the same literal, and one
+   consumer (balance-inquiry) that defined it nowhere and so silently fell back to the
+   browser default. This file is linked on every page that loads either style template,
+   so a :root definition gives those 200+ usages one source of truth. Local
+   definitions still win where a component deliberately overrides.
+
+   No --mono here on purpose. Both of its consumers (pay-vendors, personal-payments)
+   define it locally as Inter -- they use it for tabular figures, not for code -- so a
+   global monospace default would say one thing while every real usage means another. */
+:root {
+  --sans: Inter, sans-serif;
+}

@@ -1,0 +1,388 @@
+/* remita-site layout: header and footer chrome shared with remita.net.
+
+   The public onepage pages served here (Pay a Biller, RRR, status checker,
+   signup, ...) are linked from the remita.net SPA, so their header and footer
+   reproduce that app's shared-remita-header and shared-remita-footer components
+   (remita-web: libs/shared/remita/src/lib/layouts/{header,footer}). Header is
+   that bar minus the navigation dropdowns (logo, Register, Login); footer is
+   the same four columns. Keep the two in step.
+
+   The stylesheet stands alone on top of whatever the host page loads — the POLO
+   onepage theme (Bootstrap 3) or the internal app bundle. Every rule is scoped
+   under .remita-site-header / .remita-site-footer and carries an "html body"
+   prefix, the same trick remita-button-overrides.css uses: the standalone pages
+   (state IRS) include this header at the top of the body and pull their own
+   stylesheets afterwards, so without the extra specificity a host rule of equal
+   weight would win purely on load order and the chrome would drift between page
+   types. Values are the design-system tokens resolved to literals because
+   remita-brand-colors.css is not loaded on every page:
+
+     --remita-color-primary-default / -700  #F16521 / #913D14
+     --remita-color-neutral-100 / -200        #EDEDED / #DBDBDB
+     --remita-color-neutral-700 / -850        #6B6B6B / #3E3E3E
+     --remita-spacing-sm / -lg                8px / 24px
+
+   Inter comes from remita-fonts.css, which menu.jsp links next to this file. */
+
+/* Lengths are px, not rem: the onepage theme sets the root font-size to 62.5%,
+   so 1rem here is 10px where the SPA's is 16px. */
+
+/* ---------------------------------------------------------------- HEADER */
+
+html body .remita-site-header {
+    position: sticky;
+    top: 0;
+    z-index: 1000;
+    width: 100%;
+    background: #ffffff;
+    box-shadow: 0 1px 0 #ededed;
+    font-family: Inter, Helvetica, sans-serif;
+    font-size: 14px;
+    line-height: 20px;
+    color: #3e3e3e;
+}
+
+html body .remita-site-header .remita-site-nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 80px;
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 0 16px;
+}
+
+html body .remita-site-header .remita-site-brand {
+    display: block;
+    line-height: 0;
+    color: inherit;
+    text-decoration: none;
+}
+
+html body .remita-site-header .remita-site-brand img {
+    display: block;
+    width: auto;
+    max-width: 118px;
+    max-height: 48px;
+    padding: 0;
+    margin: 0;
+    border: 0;
+}
+
+/* Register / Login: .register-btn and .button-primary-large-rounded from the SPA.
+
+   These are deliberately NOT called "...-btn-...": remita-button-overrides.css
+   matches a[class*="btn-"] and forces border-radius: var(--remita-btn-radius)
+   !important, which squares off the pills on every page that loads it. */
+html body .remita-site-header .remita-site-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+html body .remita-site-header .remita-site-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px 16px;
+    border-radius: 20px;
+    border: 1px solid transparent;
+    font-family: Inter, Helvetica, sans-serif;
+
+    /* !important throughout this file matches app-styles-release-bundle's
+       ".pagelinks a, a { font-size: inherit !important }", which otherwise
+       strips the type scale from every link in this chrome. */
+    font-size: 14px !important;
+    font-weight: 600;
+    line-height: 24px;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: box-shadow 0.2s ease, background-color 0.2s ease;
+}
+
+html body .remita-site-header .remita-site-action--outline {
+    background: #ffffff;
+    border-color: #ededed;
+    box-shadow: 0 1px 1px rgba(0, 0, 0, 0.12);
+    color: #f16521;
+}
+
+html body .remita-site-header .remita-site-action--outline:hover,
+html body .remita-site-header .remita-site-action--outline:focus {
+    color: #f16521;
+    text-decoration: none;
+    box-shadow: 0 0 0 4px rgba(255, 136, 0, 0.22);
+}
+
+html body .remita-site-header .remita-site-action--primary {
+    border-radius: 28px;
+    background: #f16521;
+    border-color: #f16521;
+    color: #ffffff;
+}
+
+html body .remita-site-header .remita-site-action--primary:hover,
+html body .remita-site-header .remita-site-action--primary:focus {
+    background: #913d14;
+    border-color: #913d14;
+    color: #ffffff;
+    text-decoration: none;
+}
+
+/* dom.js toggles .hidden on this while a biller lookup is in flight. Bootstrap
+   supplies .hidden on the onepage pages; define it here for the rest. */
+html body .remita-site-header .remita-site-loading {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    width: 100%;
+    z-index: 1001;
+    text-align: center;
+    transform: translateY(-50%);
+    pointer-events: none;
+}
+
+html body .remita-site-header .remita-site-loading span {
+    display: inline-block;
+    padding: 10px 20px;
+    border-radius: 5px;
+    background: #ffffff;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+    color: #6b6b6b;
+    font-size: 14px;
+}
+
+html body .remita-site-header .hidden {
+    display: none !important;
+}
+
+@media (min-width: 576px) {
+    html body .remita-site-header .remita-site-nav {
+        padding: 0 32px;
+    }
+}
+
+@media (min-width: 768px) {
+    html body .remita-site-header .remita-site-nav {
+        padding: 0 48px;
+    }
+}
+
+@media (min-width: 992px) {
+    html body .remita-site-header .remita-site-nav {
+        padding: 0 64px;
+    }
+}
+
+/* theme-base.css gives both <html> and <body> overflow-x: hidden. With <html>
+   already clipping the viewport, the <body> copy only turns <body> into its
+   own scroll container, which is what stops position: sticky from sticking.
+   Lift it back to visible so the header sticks to the viewport as on remita.net. */
+body {
+    overflow-x: visible;
+}
+
+/* ---------------------------------------------------------------- FOOTER */
+
+html body .remita-site-footer {
+    margin-top: 72px;
+    padding-top: 40px;
+    background: #ffffff;
+    color: #6b6b6b;
+    font-family: Inter, Helvetica, sans-serif;
+    font-size: 14px;
+    line-height: 20px;
+    text-align: left;
+}
+
+html body .remita-site-footer *,
+html body .remita-site-footer *::before,
+html body .remita-site-footer *::after {
+    box-sizing: border-box;
+    font-family: inherit;
+}
+
+html body .remita-site-footer .remita-site-container {
+    width: 100%;
+    max-width: 1320px;
+    margin: 0 auto;
+    padding: 0 16px 48px;
+    border-bottom: 1px solid #dbdbdb;
+}
+
+html body .remita-site-footer .remita-site-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 24px;
+}
+
+html body .remita-site-footer .remita-site-logo {
+    display: inline-block;
+    color: inherit;
+    width: 115px;
+    margin-bottom: 12px;
+    padding: 10px;
+    border-left: 1px solid #f16521;
+    line-height: 0;
+}
+
+html body .remita-site-footer .remita-site-logo img {
+    width: 100%;
+    height: auto;
+    display: block;
+}
+
+html body .remita-site-footer .remita-site-address,
+html body .remita-site-footer .remita-site-email {
+    max-width: 230px;
+    margin: 0 0 24px;
+    padding: 0;
+    color: #6b6b6b;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 20px;
+}
+
+html body .remita-site-footer .remita-site-email {
+    margin-bottom: 28px;
+}
+
+html body .remita-site-footer .remita-site-marks {
+    list-style: none;
+    margin: 0 0 8px;
+    padding: 0;
+}
+
+html body .remita-site-footer .remita-site-marks li {
+    display: flex;
+    align-items: flex-start;
+    margin: 0 0 20px;
+    padding: 0;
+}
+
+html body .remita-site-footer .remita-site-marks .remita-site-mark {
+    display: flex;
+    justify-content: center;
+    flex: 0 0 48px;
+    width: 48px;
+    height: 38px;
+    margin-right: 8px;
+}
+
+html body .remita-site-footer .remita-site-marks .remita-site-mark img {
+    height: 100%;
+    width: auto;
+}
+
+html body .remita-site-footer .remita-site-marks span {
+    flex: 1;
+    max-width: 230px;
+    margin: 0 0 0 8px;
+    color: #6b6b6b;
+    font-size: 14px;
+    line-height: 20px;
+}
+
+html body .remita-site-footer .remita-site-social {
+    display: flex;
+    align-items: center;
+    list-style: none;
+    height: 24px;
+    max-width: 230px;
+    margin: 0 0 24px;
+    padding: 0 10px;
+}
+
+html body .remita-site-footer .remita-site-social li {
+    margin: 0 15px 0 0;
+    padding: 0;
+    line-height: 0;
+}
+
+html body .remita-site-footer .remita-site-social a {
+    color: inherit;
+    font-family: Inter, Helvetica, sans-serif !important;
+    text-decoration: none;
+}
+
+html body .remita-site-footer .remita-site-social li:last-child {
+    margin-right: 0;
+}
+
+html body .remita-site-footer .remita-site-social img {
+    width: 24px;
+    height: 24px;
+    display: block;
+}
+
+html body .remita-site-footer .remita-site-copyright {
+    margin: 0 0 24px;
+    padding: 0 10px;
+    color: #6b6b6b;
+    font-size: 16px;
+    font-weight: 400;
+    line-height: normal;
+}
+
+html body .remita-site-footer .remita-site-heading {
+    margin: 0;
+    padding: 10px;
+    border-left: 1px solid #dbdbdb;
+    color: #3e3e3e;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: normal;
+    text-transform: none;
+    letter-spacing: normal;
+}
+
+html body .remita-site-footer .remita-site-links {
+    list-style: none;
+    margin: 0 0 16px;
+    padding: 0;
+}
+
+html body .remita-site-footer .remita-site-links li {
+    margin: 0;
+    padding: 0;
+    line-height: 20px;
+}
+
+html body .remita-site-footer .remita-site-links a {
+    display: block;
+    padding: 10px 10px 8px;
+    color: #f16521;
+
+    /* app-styles-release-bundle also carries "li a { font-family: Inter,
+       sans-serif !important }" — same family, but pin the fallback too so the
+       two page types stay identical if Inter ever fails to load. */
+    font-family: Inter, Helvetica, sans-serif !important;
+    font-size: 14px !important;
+    font-weight: 600;
+    line-height: 20px;
+    text-decoration: none;
+}
+
+html body .remita-site-footer .remita-site-links a:hover,
+html body .remita-site-footer .remita-site-links a:focus {
+    color: #f16521;
+    text-decoration: underline;
+}
+
+@media (min-width: 768px) {
+    html body .remita-site-footer .remita-site-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (min-width: 992px) {
+    html body .remita-site-footer .remita-site-container {
+        padding-left: 32px;
+        padding-right: 32px;
+    }
+
+    html body .remita-site-footer .remita-site-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+}
